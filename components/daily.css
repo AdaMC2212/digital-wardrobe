@@ -1,0 +1,99 @@
+.daily {
+  height: 100%;
+  overflow: auto;
+  padding: clamp(18px, 4vw, 52px) var(--side);
+}
+.daily > div {
+  max-width: 980px;
+  margin: auto;
+}
+.daily h1 {
+  font: 300 clamp(42px, 7vw, 76px) / 1.1 var(--font-clean-fit);
+  letter-spacing: -0.045em;
+}
+.daily h3,
+.daily select {
+  margin: 18px 0 6px;
+}
+.daily .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin: 18px 0 36px;
+}
+.daily article {
+  display: flex;
+  flex-direction: column;
+  background: white;
+}
+.daily header {
+  background: #bed4e3;
+  padding: 16px 22px;
+}
+.daily header[data-agent="Claude"] {
+  background: #efbe9d;
+}
+.daily h2 {
+  font: 500 32px var(--font-old-money);
+}
+.daily .stage {
+  width: min(96%, 32vh);
+  margin: auto;
+}
+.daily article section,
+.daily footer {
+  padding: 18px 22px;
+}
+.daily p {
+  margin: 8px 0;
+}
+.daily footer {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 0;
+}
+.daily button,
+.daily input,
+.daily select {
+  border: 1px solid;
+  padding: 8px 12px;
+  text-transform: capitalize;
+}
+.daily button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.daily aside {
+  border-top: 1px solid var(--line);
+  margin-top: 32px;
+  padding: 16px 0;
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.daily summary {
+  cursor: pointer;
+}
+@media (max-width: 950px) {
+  .nav {
+    overflow-x: auto;
+    justify-content: flex-start;
+    gap: 0;
+  }
+  .nav a {
+    min-width: max-content;
+    padding: 0 4px;
+  }
+  .nav a[aria-current] {
+    scroll-margin: 12px;
+  }
+}
+@media (max-width: 640px) {
+  .daily .pair {
+    grid-template-columns: 1fr;
+  }
+}

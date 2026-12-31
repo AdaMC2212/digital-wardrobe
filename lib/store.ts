@@ -19,10 +19,12 @@ export const hasDatabase = Boolean(url);
 
 const globals = globalThis as { closetPool?: Pool; closetReady?: Promise<unknown> };
 
-async function db() {
+export async function db() {
   const pool = (globals.closetPool ??= new Pool({ connectionString: url, max: 3, idleTimeoutMillis: 10_000 }));
   globals.closetReady ??= pool
     .query(`
+      create table if not exists wardrobe_sessions (token_hash text primary key, expires timestamptz not null);
+      create table if not exists daily (day date not null, stylist text not null, look jsonb not null, primary key(day, stylist), pairing text not null, unique(day, pairing));
       create table if not exists verdicts (outfit_id text primary key, verdict text not null, updated_at timestamptz not null default now());
       create table if not exists wears (outfit_id text not null, worn_on date not null, primary key (outfit_id, worn_on));
       create table if not exists saved_outfits (id text primary key, name text not null, style text, pieces jsonb not null, created_at timestamptz not null default now());

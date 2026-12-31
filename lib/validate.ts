@@ -3,7 +3,7 @@ import type { Change } from "./store";
 
 const SAVED_ID = /^my-[a-z0-9-]{6,40}$/;
 const known = new Set(outfits.map((outfit) => outfit.id));
-const isOutfitId = (value: unknown): value is string => typeof value === "string" && (known.has(value) || SAVED_ID.test(value));
+const isOutfitId = (value: unknown): value is string => typeof value === "string" && (known.has(value) || /^daily-\d{4}-\d{2}-\d{2}-(Codex|Claude)$/.test(value) || SAVED_ID.test(value));
 
 /** The site is public, so only well-formed changes about real clothes reach the database. */
 export function parseChange(input: unknown): Change | null {
@@ -34,7 +34,7 @@ export function parseChange(input: unknown): Change | null {
   }
 }
 
-function parsePieces(input: unknown): Pieces | null {
+export function parsePieces(input: unknown): Pieces | null {
   if (!input || typeof input !== "object") return null;
   const source = input as Record<string, unknown>;
   const pieces: Partial<Pieces> = {};
@@ -51,5 +51,5 @@ function parsePieces(input: unknown): Pieces | null {
 function isDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const time = Date.parse(`${value}T12:00:00Z`);
-  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value) && Math.abs(Date.now() - time) < 3 * 86_400_000;
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value) && time >= Date.UTC(2000,0,1) && time < Date.now() + 86_400_000;
 }

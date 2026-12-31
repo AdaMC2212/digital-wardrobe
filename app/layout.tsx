@@ -34,3 +34,4 @@ export default function Layout({ children }: { children: ReactNode }) {
     </html>
   );
 }
+import "@/components/daily.css";

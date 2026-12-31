@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Change, Feedback } from "@/lib/store";
 
 type Status = "loading" | "database" | "device" | "error";
-type Value = { status: Status; feedback: Feedback; change: (change: Change) => Promise<boolean>; say: (message: string) => void };
+type Value = { owner: boolean; status: Status; feedback: Feedback; change: (change: Change) => Promise<boolean>; say: (message: string) => void };
 
 const EMPTY: Feedback = { verdicts: {}, wears: [], saved: [] };
 const KEY = "digital-wardrobe";
@@ -33,7 +33,7 @@ function apply(feedback: Feedback, change: Change): Feedback {
   }
 }
 
-function readDevice(): Feedback {
+export function readDevice(): Feedback {
   try {
     return { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
   } catch {
@@ -42,6 +42,7 @@ function readDevice(): Feedback {
 }
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
+  const [owner, setOwner] = useState(false);
   const [status, setStatus] = useState<Status>("loading");
   const [feedback, setFeedback] = useState<Feedback>(EMPTY);
   const [message, setMessage] = useState("");
@@ -64,8 +65,9 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     fetch("/api/state")
       .then(async (response) => {
         if (!response.ok) throw new Error();
-        const { database, verdicts, wears, saved } = await response.json();
+        const { database, owner, verdicts, wears, saved } = await response.json();
         if (!active) return;
+        setOwner(Boolean(owner));
         put(database ? { verdicts, wears, saved } : readDevice());
         setStatus(database ? "database" : "device");
       })
@@ -77,6 +79,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
   const change = useCallback(
     async (next: Change) => {
+      if (status === "database" && !owner) { say("Sign in on Today to save changes."); return false; }
       if (status === "loading") return false;
       if (status === "error") {
         say("Can’t reach the database. Reload to try again.");
@@ -102,10 +105,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [put, say, status],
+    [put, say, status, owner],
   );
 
-  const value = useMemo(() => ({ status, feedback, change, say }), [status, feedback, change, say]);
+  const value = useMemo(() => ({ owner, status, feedback, change, say }), [owner, status, feedback, change, say]);
   return (
     <Context.Provider value={value}>
       {children}
