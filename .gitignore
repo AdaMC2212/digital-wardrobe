@@ -1,0 +1,18 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.vercel/
+.env*
+.DS_Store
+
+# Original phone photos contain GPS coordinates. Never commit them.
+*.heic
+*.HEIC
+*.jpg
+*.jpeg
+*.JPG
+Originals/
+
+# Full-size cutouts stay on the Mac. The site uses the small copies in public/items.
+closet/cutouts/
