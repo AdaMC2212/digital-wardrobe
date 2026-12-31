@@ -11,6 +11,22 @@
   font: 300 clamp(42px, 7vw, 76px) / 1.1 var(--font-clean-fit);
   letter-spacing: -0.045em;
 }
+.daily-tabs {
+  display: flex;
+  gap: 20px;
+  margin: 6px 0 14px;
+}
+.daily-tabs a {
+  padding: 10px 0 6px;
+  border-bottom: 2.5px solid transparent;
+  font-weight: 500;
+  text-decoration: none;
+  opacity: 0.66;
+}
+.daily-tabs a[aria-current] {
+  border-color: var(--ink);
+  opacity: 1;
+}
 .daily h3,
 .daily select {
   margin: 18px 0 6px;
@@ -77,20 +93,6 @@
 }
 .daily summary {
   cursor: pointer;
-}
-@media (max-width: 950px) {
-  .nav {
-    overflow-x: auto;
-    justify-content: flex-start;
-    gap: 0;
-  }
-  .nav a {
-    min-width: max-content;
-    padding: 0 4px;
-  }
-  .nav a[aria-current] {
-    scroll-margin: 12px;
-  }
 }
 @media (max-width: 640px) {
   .daily .pair {

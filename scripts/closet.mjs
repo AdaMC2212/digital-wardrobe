@@ -21,6 +21,60 @@ const SIZES = { sm: 420, lg: 1000 };
 const problems = [];
 const fail = (message) => problems.push(message);
 
+// Use the same trimmed coordinate system as the WebPs, independent of image size.
+function sleeveMeasurements(item, data, stride, box) {
+  if (item.longSleeve && !item.wearUnder) return {};
+  const { left, top, width, height } = box;
+  const measure = (right) => {
+    const edge = (y, start = 0, opaque = true) => {
+      const row = (top + y) * stride + left;
+      for (let x = start; x < width / 2; x++) {
+        if ((data[4 * (row + (right ? width - 1 - x : x)) + 3] >= 100) === opaque) return x;
+      }
+      return width / 2;
+    };
+    if (item.wearUnder) {
+      // Below the elbow the gap between arm and torso gives us the inner seam.
+      const band = (fraction) => {
+        const y = Math.round(height * fraction);
+        const outside = edge(y);
+        const inside = edge(y, outside, false);
+        return { inside, width: inside - outside, centre: (outside + inside) / 2 };
+      };
+      const arm = band(0.72);
+      const wrist = band(0.95);
+      if ([arm, wrist].some((part) => part.inside >= width / 2 || part.width < width * 0.03)) return null;
+      const elbow = edge(Math.round(height * 0.55)) + arm.width / 2;
+      const angle = Math.atan2(0.4 * height, elbow - wrist.centre) * 180 / Math.PI;
+      const percent = (n) => +(100 * n / width).toFixed(2);
+      return {
+        elbow: percent(elbow), angle: +angle.toFixed(1),
+        upper: percent(edge(Math.round(height * 0.48)) + arm.width),
+        inner: percent(arm.inside), wrist: percent(wrist.inside),
+      };
+    }
+    // Follow the short sleeve hem from the widest point to the step at the armpit.
+    const outline = Array.from({ length: Math.ceil(height * 0.62) + 1 }, (_, y) => edge(y));
+    let tip = 0;
+    for (let y = 1; y < height * 0.5; y++) if (outline[y] < outline[tip]) tip = y;
+    let end = tip;
+    let step = 0;
+    for (let y = tip; y < outline.length - 1; y++) {
+      const jump = outline[y + 1] - outline[y];
+      if (jump > step) { step = jump; end = y; }
+    }
+    if (step < width * 0.01 || end - tip < height * 0.06) return null;
+    const x = (outline[tip] + outline[end]) / (2 * width);
+    return { x: +((right ? 1 - x : x)).toFixed(4), y: +((tip + end) / (2 * height)).toFixed(4) };
+  };
+  const pair = [measure(false), measure(true)];
+  if (pair.includes(null)) {
+    console.warn(`${item.id}: Could not locate both sleeves. Layering will use the whole cutout.`);
+    return {};
+  }
+  return item.wearUnder ? { forearms: pair } : { cuffs: pair };
+}
+
 async function prepare(item) {
   const source = path.join(root, "closet", "cutouts", item.image);
   const outputs = Object.keys(SIZES).map((size) => path.join(root, "public", "items", `${item.id}-${size}.webp`));
@@ -62,7 +116,8 @@ async function prepare(item) {
   }
   const main = [...buckets.values()].sort((a, b) => b[0] - a[0])[0];
   const hex = "#" + main.slice(1).map((v) => Math.round(v / main[0]).toString(16).padStart(2, "0")).join("");
-  return { ratio: +(box.width / box.height).toFixed(4), hex };
+  const sleeves = item.type === "tshirt" || item.type === "top" ? sleeveMeasurements(item, data, width, box) : {};
+  return { ratio: +(box.width / box.height).toFixed(4), hex, ...sleeves };
 }
 
 const ids = new Set();

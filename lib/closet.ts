@@ -20,12 +20,18 @@ export type Item = {
   lengthCm: number;
   lengthBasis: string;
   warm?: boolean;
+  /** Full sleeves on an outer top, such as a hoodie or button-up. */
+  longSleeve?: boolean;
   /** Long enough in the sleeve to show under a T-shirt. */
   wearUnder?: boolean;
   image: string;
   /** Width divided by height of the trimmed cutout. */
   ratio: number;
   hex: string;
+  /** Left and right sleeve openings, relative to the trimmed cutout. */
+  cuffs?: { x: number; y: number }[];
+  /** Positions measured in percent from the outer edge, angle below horizontal. */
+  forearms?: { elbow: number; angle: number; upper: number; inner: number; wrist: number }[];
 };
 
 /** The pieces of an Outfit. Each value is an Item ID or a Gap ID. */
@@ -64,9 +70,10 @@ export type Gap = {
   pairs: Pieces[];
 };
 
-const generated = generatedData as Record<string, { ratio: number; hex: string }>;
+type Measurements = Pick<Item, "ratio" | "hex" | "cuffs" | "forearms">;
+const generated: Record<string, Measurements> = generatedData;
 
-export const items: Item[] = (itemData as Omit<Item, "ratio" | "hex">[]).map((item) => ({ ...item, ...generated[item.id] }));
+export const items: Item[] = (itemData as Omit<Item, keyof Measurements>[]).map((item) => ({ ...item, ...generated[item.id] }));
 export const gaps = gapData as Gap[];
 export const outfits = interleave(outfitData as Outfit[]);
 

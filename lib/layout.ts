@@ -24,6 +24,7 @@ export type Placed = {
   height: number;
   rotate: number;
   z: number;
+  sleeves?: ReturnType<typeof layeredSleeves>;
   /** Clip that tapers a tucked garment into the waistband. */
   clip?: string;
 };
@@ -33,7 +34,8 @@ const TUCK_LONG = "polygon(-5% -5%, 105% -5%, 105% 105%, 82% 105%, 79% 76%, 71% 
 
 /** Long sleeves reach past the waist, so they stay visible when the body is tucked. */
 export function tuckClip(id: string) {
-  return getItem(id)?.wearUnder || getGap(id)?.kind === "shirt" ? TUCK_LONG : TUCK;
+  const item = getItem(id);
+  return item?.longSleeve || item?.wearUnder || getGap(id)?.kind === "shirt" ? TUCK_LONG : TUCK;
 }
 
 export function measure(id: string) {
@@ -45,21 +47,55 @@ export function measure(id: string) {
   return { height: drawing.lengthCm, width: drawing.lengthCm * drawing.ratio };
 }
 
+// Both forearms travel with the outer shirt, including while swiping the rail.
+// Each one pivots at the centre of its own short sleeve opening.
+const SLEEVE_ANGLE = 45;
+export function layeredSleeves(topId: string, underId?: string) {
+  const under = getItem(underId);
+  if (!under?.wearUnder || under.forearms?.length !== 2) return;
+  const cuffs = getItem(topId)?.cuffs;
+  if (cuffs?.length !== 2) return;
+  const shirt = measure(topId);
+  const base = measure(under.id);
+  return under.forearms.map((arm, i) => {
+    const x = (inset: number) => i === 0 ? inset : 100 - inset;
+    const pivot = x(arm.elbow);
+    return {
+      id: under.id,
+      style: {
+        left: `${100 * cuffs[i].x}%`,
+        top: `${100 * cuffs[i].y}%`,
+        width: `${100 * base.width / shirt.width}%`,
+        height: `${100 * base.height / shirt.height}%`,
+        transformOrigin: `${pivot}% 55%`,
+        transform: `translate(-${pivot}%, -55%) rotate(${(i === 0 ? 1 : -1) * (arm.angle - SLEEVE_ANGLE)}deg)`,
+      },
+      clip: `polygon(${x(0)}% 48%, ${x(arm.upper)}% 48%, ${x(arm.inner)}% 72%, ${x(arm.wrist)}% 100%, ${x(0)}% 100%)`,
+    };
+  });
+}
+
 export function layout(pieces: Pieces): Placed[] {
   const placed: Placed[] = [];
+  const sleeves = layeredSleeves(pieces.top, pieces.under);
   const add = (id: string, slot: string, centre: number, top: number, z: number, rotate = 0) => {
     const { width, height } = measure(id);
-    placed.push({ id, slot, left: centre - width / 2, top, width, height, rotate, z, clip: pieces.tucked && (slot === "top" || slot === "under") ? tuckClip(id) : undefined });
+    placed.push({
+      id, slot, left: centre - width / 2, top, width, height, rotate, z,
+      sleeves: slot === "top" ? sleeves : undefined,
+      clip: pieces.tucked && (slot === "top" || slot === "under") ? tuckClip(id) : undefined,
+    });
   };
 
-  const centre = pieces.beside ? 52 : STAGE.width / 2 - (pieces.shoes ? 6 : 0);
+  // With a jacket beside them the widest layered tops still need 64 cm on the left.
+  const centre = pieces.beside && !sleeves ? 52 : STAGE.width / 2 - (pieces.shoes || pieces.beside ? 6 : 0);
   const top = measure(pieces.top);
   const bottom = measure(pieces.bottom);
   const waist = top.height - (pieces.tucked ? 17 : 10);
   const hem = waist + bottom.height;
 
   if (pieces.beside) add(pieces.beside, "beside", 106, 9, 1, 5);
-  if (pieces.under) add(pieces.under, "under", centre, 1, 2);
+  if (pieces.under && !sleeves) add(pieces.under, "under", centre, 1, 2);
   add(pieces.bottom, "bottom", centre, waist, pieces.tucked ? 4 : 3);
   add(pieces.top, "top", centre, 0, pieces.tucked ? 3 : 4);
   if (pieces.over) add(pieces.over, "over", centre, 5, 5);

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { getItem, imageUrl } from "@/lib/closet";
-import { measure, tuckClip } from "@/lib/layout";
+import { layeredSleeves, measure, tuckClip } from "@/lib/layout";
+import { Sleeves } from "./stage";
 
 const STEP = 74;
 const REACH = 11;
@@ -20,13 +21,14 @@ type Props = {
   z?: number;
   hooks?: boolean;
   tucked?: boolean;
+  under?: string;
 };
 
 /**
  * Clothes on a rail. Items hang edge-on and turn to face you as they reach the middle.
  * A real scroller sits on top, so swiping keeps the phone's own momentum and snapping.
  */
-export function Rail({ ids, value, onChange, label, unit, className = "", offset = 0, z = 1, hooks = false, tucked = false }: Props) {
+export function Rail({ ids, value, onChange, label, unit, className = "", offset = 0, z = 1, hooks = false, tucked = false, under }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
@@ -148,6 +150,7 @@ export function Rail({ ids, value, onChange, label, unit, className = "", offset
           return (
             <div key={id} className="hung" style={{ width: size.width * unit }}>
               {hooks && <Hook />}
+              {under && Math.abs(i - index) <= 1 && <Sleeves pair={layeredSleeves(id, under)} eager />}
               <img
                 src={imageUrl(id, "lg")}
                 alt=""

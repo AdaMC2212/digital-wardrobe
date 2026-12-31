@@ -17,6 +17,7 @@ The repo is **public**. Original phone photos contain GPS coordinates, so never 
    | `lengthBasis` | `measured`, `photo estimate` or `assumed` |
    | `size`, `fabric`, `details` | Optional. Leave out anything you don't know. |
    | `warm` | `true` for lined or heavy pieces. Keeps them out of hot-weather Outfits. |
+   | `longSleeve` | `true` for full sleeves on a hoodie, sweatshirt or shirt. Keeps the sleeves visible when it is tucked. |
    | `wearUnder` | `true` for a long sleeve that shows under a T-shirt |
    | `image` | File name in `closet/cutouts/` |
 

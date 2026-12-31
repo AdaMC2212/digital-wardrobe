@@ -12,6 +12,9 @@ import { useSize } from "./use-size";
 
 const tops = items.filter((item) => item.type === "tshirt" || item.type === "top").sort(byColour).map((item) => item.id);
 const bottoms = items.filter((item) => item.type === "pants").sort(byColour).map((item) => item.id);
+// Keep a single scale while swiping, including the tallest hood and the longest pants.
+const tallest = (ids: string[]) => Math.max(...ids.map((id) => measure(id).height));
+const railHeight = Math.max(STAGE.height, tallest(tops) + tallest(bottoms) - 10);
 const under = items.filter((item) => item.wearUnder);
 const layers = items.filter((item) => item.type === "layer");
 const shoes = [...items.filter((item) => item.type === "shoes"), ...gaps.filter((gap) => gap.type === "shoes")];
@@ -36,11 +39,15 @@ export function Builder({ start }: { start: Record<string, string | undefined> }
   const [name, setName] = useState("");
   const [room, size] = useSize<HTMLDivElement>();
 
-  const unit = size.height ? Math.min(size.height / (STAGE.height + 6), size.width / (layer ? 150 : shoe ? 136 : 118)) : 0;
+  const canLayer = Boolean(getItem(top)?.cuffs);
+  const visibleBase = canLayer ? base : "";
   const pieces: Pieces = useMemo(
-    () => ({ top, bottom, tucked, ...(base && base !== top && { under: base }), ...(layer && { beside: layer }), ...(shoe && { shoes: shoe }) }),
-    [top, bottom, tucked, base, layer, shoe],
+    () => ({ top, bottom, tucked, ...(visibleBase && { under: visibleBase }), ...(layer && { beside: layer }), ...(shoe && { shoes: shoe }) }),
+    [top, bottom, tucked, visibleBase, layer, shoe],
   );
+  const span = layer ? 162 : shoe ? 142 : base ? 134 : 118;
+  const align = layer ? (visibleBase ? "43%" : "36%") : shoe ? "46%" : "50%";
+  const unit = size.height ? Math.min(size.height / (railHeight + 6), size.width / span) : 0;
   const waist = measure(top).height - (tucked ? 17 : 10);
   const placed = layout(pieces);
   const centre = placed.find((piece) => piece.slot === "bottom")!;
@@ -67,7 +74,7 @@ export function Builder({ start }: { start: Record<string, string | undefined> }
   return (
     <div className={`build-page ${style ? `s-${style}` : "s-none"}`}>
       <h1 className="sr">Build an outfit</h1>
-      <div className={layer || shoe ? "build-room busy" : "build-room"} ref={room} style={{ "--middle": layer ? "36%" : shoe ? "46%" : "50%" } as CSSProperties}>
+      <div className={layer || shoe || base ? "build-room busy" : "build-room"} ref={room} style={{ "--middle": align } as CSSProperties}>
         {unit > 0 && (
           <>
             {placed.filter((piece) => ["under", "beside", "shoes"].includes(piece.slot)).map((piece) => {
@@ -90,7 +97,7 @@ export function Builder({ start }: { start: Record<string, string | undefined> }
                 </div>
               );
             })}
-            <Rail ids={tops} value={top} onChange={setTop} label="Tops" unit={unit} z={tucked ? 3 : 4} tucked={tucked} className="tops" />
+            <Rail ids={tops} value={top} onChange={setTop} label="Tops" unit={unit} z={tucked ? 3 : 4} under={base} tucked={tucked} className="tops" />
             <Rail ids={bottoms} value={bottom} onChange={setBottom} label="Pants" unit={unit} z={tucked ? 4 : 3} offset={waist * unit} className="bottoms" />
           </>
         )}
@@ -103,7 +110,7 @@ export function Builder({ start }: { start: Record<string, string | undefined> }
         {getItem(bottom)!.warm && <p className="note">These pants are fleece-lined. Save them for cold rooms and flights.</p>}
         <div className="filters">
           <button aria-pressed={tucked} onClick={() => setTucked(!tucked)}>{tucked ? "Tucked in" : "Tuck in"}</button>
-          {under.length > 0 && <Select label="Underneath" value={base} onChange={setBase} options={{ "": "Nothing under", ...names(under) }} />}
+          {canLayer && under.length > 0 && <Select label="Underneath" value={base} onChange={setBase} options={{ "": "Nothing under", ...names(under) }} />}
           <Select label="Layer" value={layer} onChange={setLayer} options={{ "": "No layer", ...names(layers) }} />
           <Select label="Shoes" value={shoe} onChange={setShoe} options={{ "": "No shoes", ...names(shoes) }} />
         </div>

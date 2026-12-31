@@ -5,6 +5,12 @@ import { malaysia, stylists, type Look } from "@/lib/daily";
 import { Stage, describe } from "./stage";
 import { readDevice, useFeedback } from "./feedback";
 
+const TABS = [
+  ["Today", "/"],
+  ["History", "/history"],
+  ["Scoreboard", "/scoreboard"],
+] as const;
+
 function Card({ look }: { look: Look }) {
   const { owner, feedback, change } = useFeedback();
   const { id, day, stylist, pieces, why, tip } = look;
@@ -147,6 +153,13 @@ export function Daily({ mode }: { mode: "Today" | "History" | "Scoreboard" }) {
     <div className="daily">
       <div>
         <h1>{mode}</h1>
+        <nav className="daily-tabs" aria-label="Daily picks">
+          {TABS.map(([label, href]) => (
+            <Link key={label} href={href} aria-current={mode === label ? "page" : undefined}>
+              {label}
+            </Link>
+          ))}
+        </nav>
         {error ? (
           <p>
             Daily picks are offline. <Link href="/outfits">Browse outfits</Link>
