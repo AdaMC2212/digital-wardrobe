@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getGap, getItem, lowerFirst, OCCASIONS, outfits, pieceIds, SLOTS, STYLE_IDS, STYLES, WEATHER, type Occasion, type Pieces, type StyleId, type Weather } from "@/lib/closet";
+import { getGap, getItem, isNew, lowerFirst, OCCASIONS, outfits, ownsAll, pieceIds, SLOTS, STYLE_IDS, STYLES, WEATHER, type Occasion, type Pieces, type StyleId, type Weather } from "@/lib/closet";
 import { today, useFeedback } from "./feedback";
 import { Stage, Thumb } from "./stage";
 
-type Show = "all" | "like" | "saved" | "worn" | "pass";
+type Show = "all" | "new" | "owned" | "like" | "saved" | "worn" | "pass";
 type Entry = {
   id: string;
   title: string;
@@ -16,18 +16,19 @@ type Entry = {
   tip?: string;
   occasions?: Occasion[];
   weather?: Weather[];
+  added?: string;
   /** Built by the owner in the app. */
   mine: boolean;
 };
 
 const planned: Entry[] = outfits.map((outfit) => ({ ...outfit, pieces: outfit, mine: false }));
 
-export function Feed({ start, saved }: { start?: string; saved: boolean }) {
+export function Feed({ start, show: first = "all" }: { start?: string; show?: Show }) {
   const { feedback, status } = useFeedback();
   const [style, setStyle] = useState<StyleId | "">("");
   const [occasion, setOccasion] = useState<Occasion | "">("");
   const [weather, setWeather] = useState<Weather | "">("");
-  const [show, setShow] = useState<Show>(saved ? "saved" : "all");
+  const [show, setShow] = useState<Show>(first);
   const [hidden, setHidden] = useState<string[]>([]);
   const feed = useRef<HTMLDivElement>(null);
   const filters = `${style}|${occasion}|${weather}|${show}`;
@@ -42,10 +43,12 @@ export function Feed({ start, saved }: { start?: string; saved: boolean }) {
 
   const entries = useMemo(() => {
     const mine: Entry[] = feedback.saved.map((outfit) => ({ id: outfit.id, title: outfit.name, style: outfit.style, pieces: outfit.pieces, mine: true }));
-    const pool = show === "all" ? planned : show === "saved" ? mine : [...mine, ...planned];
+    const pool = show === "all" || show === "new" ? planned : show === "saved" ? mine : [...mine, ...planned];
     const worn = new Set(feedback.wears.map((wear) => wear.outfitId));
     return pool.filter((entry) => {
-      if (show === "all" && hidden.includes(entry.id)) return false;
+      if (["all", "new", "owned"].includes(show) && hidden.includes(entry.id)) return false;
+      if (show === "new" && !isNew(entry)) return false;
+      if (show === "owned" && !ownsAll(entry.pieces)) return false;
       if ((show === "like" || show === "pass") && feedback.verdicts[entry.id] !== show) return false;
       if (show === "worn" && !worn.has(entry.id)) return false;
       if (style && entry.style !== style) return false;
@@ -102,7 +105,7 @@ export function Feed({ start, saved }: { start?: string; saved: boolean }) {
         <div className="filters">
           <Select label="Occasion" value={occasion} onChange={change(setOccasion)} options={{ "": "Plan", ...OCCASIONS }} />
           <Select label="Weather" value={weather} onChange={change(setWeather)} options={{ "": "Weather", ...WEATHER }} />
-          <Select label="Show" value={show} onChange={change(setShow)} options={{ all: "All", like: "Liked", saved: "Builds", worn: "Worn", pass: "Passed" }} />
+          <Select label="Show" value={show} onChange={change(setShow)} options={{ all: "All", new: "New", owned: "Owned", like: "Liked", saved: "Builds", worn: "Worn", pass: "Passed" }} />
           <button className="pick" onClick={pick} disabled={entries.length < 2}>Shuffle</button>
         </div>
       </div>
@@ -164,6 +167,7 @@ function Poster({ entry, first, onPass }: { entry: Entry; first: boolean; onPass
       )}
       <Stage pieces={entry.pieces} eager={first} />
       <div className="words">
+        {isNew(entry) && <p className="fresh">New</p>}
         <h2 id={`title-${entry.id}`}>{entry.title}</h2>
         {entry.why && <p>{entry.why}</p>}
         {entry.tip && <p className="tip">{entry.tip}</p>}

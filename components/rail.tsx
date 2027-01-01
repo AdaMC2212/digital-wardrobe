@@ -7,6 +7,8 @@ import { Sleeves } from "./stage";
 
 const STEP = 74;
 const REACH = 11;
+/** Height the hanger hook adds above each piece, in pixels. */
+const HOOK = 29;
 
 type Props = {
   ids: string[];
@@ -22,13 +24,15 @@ type Props = {
   hooks?: boolean;
   tucked?: boolean;
   under?: string;
+  /** Height in centimetres from the hangers to the surface shoes stand on. */
+  floor?: number;
 };
 
 /**
  * Clothes on a rail. Items hang edge-on and turn to face you as they reach the middle.
  * A real scroller sits on top, so swiping keeps the phone's own momentum and snapping.
  */
-export function Rail({ ids, value, onChange, label, unit, className = "", offset = 0, z = 1, hooks = false, tucked = false, under }: Props) {
+export function Rail({ ids, value, onChange, label, unit, className = "", offset = 0, z = 1, hooks = false, tucked = false, under, floor }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
@@ -147,9 +151,10 @@ export function Rail({ ids, value, onChange, label, unit, className = "", offset
       <div ref={view} className={`rail-view ${className}`} style={{ zIndex: z, transform: `translateY(${offset}px)` }} aria-hidden="true">
         {ids.map((id, i) => {
           const size = measure(id);
+          const stands = floor !== undefined && getItem(id)?.type === "shoes";
           return (
-            <div key={id} className="hung" style={{ width: size.width * unit }}>
-              {hooks && <Hook />}
+            <div key={id} className="hung" style={{ width: size.width * unit, paddingTop: stands ? (floor - size.height) * unit + (hooks ? HOOK : 0) : undefined }}>
+              {hooks && !stands && <Hook />}
               {under && Math.abs(i - index) <= 1 && <Sleeves pair={layeredSleeves(id, under)} eager />}
               <img
                 src={imageUrl(id, "lg")}

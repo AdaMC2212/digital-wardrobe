@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { malaysia, stylists, type Look } from "@/lib/daily";
-import { Stage, describe } from "./stage";
+import { isNew, items, outfits } from "@/lib/closet";
+import { Stage, Thumb, describe } from "./stage";
 import { readDevice, useFeedback } from "./feedback";
 
 const TABS = [
@@ -10,6 +11,32 @@ const TABS = [
   ["History", "/history"],
   ["Scoreboard", "/scoreboard"],
 ] as const;
+
+const arrivals = items.filter(isNew);
+const styled = outfits.filter(isNew).length;
+
+function NewIn() {
+  if (!arrivals.length) return null;
+  return (
+    <section className="new-in">
+      <h3>New in your closet</h3>
+      <p>
+        {arrivals.length} {arrivals.length === 1 ? "piece" : "pieces"}
+        {styled > 0 && <>, styled into {styled} {styled === 1 ? "outfit" : "outfits"}</>}.
+      </p>
+      <ul>
+        {arrivals.map((item) => (
+          <li key={item.id}>
+            <Link href={`/closet?show=new&item=${item.id}`} aria-label={item.name} title={item.name}>
+              <Thumb id={item.id} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {styled > 0 && <Link className="button" href="/outfits?show=new">See the new outfits</Link>}
+    </section>
+  );
+}
 
 function Card({ look }: { look: Look }) {
   const { owner, feedback, change } = useFeedback();
@@ -203,6 +230,7 @@ export function Daily({ mode }: { mode: "Today" | "History" | "Scoreboard" }) {
             );
           })
         )}
+        {mode === "Today" && <NewIn />}
         {owner && mode === "Today" && (
           <details>
             <summary>Previous device feedback</summary>

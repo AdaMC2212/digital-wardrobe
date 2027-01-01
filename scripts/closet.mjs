@@ -42,10 +42,13 @@ function sleeveMeasurements(item, data, stride, box) {
         return { inside, width: inside - outside, centre: (outside + inside) / 2 };
       };
       const arm = band(0.72);
-      const wrist = band(0.95);
-      if ([arm, wrist].some((part) => part.inside >= width / 2 || part.width < width * 0.03)) return null;
+      // A dropped back hem can put the usual wrist row below both cuffs.
+      const isSleeve = (part) => part.inside < width / 2 && part.width >= width * 0.03;
+      const wristY = [0.95, 0.9, 0.85].find((y) => isSleeve(band(y)));
+      if (!isSleeve(arm) || !wristY) return null;
+      const wrist = band(wristY);
       const elbow = edge(Math.round(height * 0.55)) + arm.width / 2;
-      const angle = Math.atan2(0.4 * height, elbow - wrist.centre) * 180 / Math.PI;
+      const angle = Math.atan2((wristY - 0.55) * height, elbow - wrist.centre) * 180 / Math.PI;
       const percent = (n) => +(100 * n / width).toFixed(2);
       return {
         elbow: percent(elbow), angle: +angle.toFixed(1),
@@ -125,6 +128,7 @@ for (const item of items) {
   if (ids.has(item.id)) fail(`${item.id}: used twice in items.json`);
   ids.add(item.id);
   for (const key of ["id", "type", "name", "colour", "cut", "lengthCm", "image"]) if (!item[key]) fail(`${item.id}: "${key}" is missing`);
+  if (item.added ? !/^\d{4}-\d{2}-\d{2}$/.test(item.added) : !previous[item.id]) fail(`${item.id}: "added" must be the day it joined the closet, such as 2027-01-01`);
   if (!TYPES.includes(item.type)) fail(`${item.id}: type must be one of ${TYPES.join(", ")}`);
 }
 for (const gap of gaps) {

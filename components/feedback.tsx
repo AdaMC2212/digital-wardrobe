@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Change, Feedback } from "@/lib/store";
+import { currentPieces } from "@/lib/closet";
+import type { Change, Feedback, SavedOutfit } from "@/lib/store";
 
 type Status = "loading" | "database" | "device" | "error";
 type Value = { owner: boolean; status: Status; feedback: Feedback; change: (change: Change) => Promise<boolean>; say: (message: string) => void };
@@ -33,9 +34,16 @@ function apply(feedback: Feedback, change: Change): Feedback {
   }
 }
 
+const current = (saved: SavedOutfit[]) =>
+  saved.flatMap((outfit) => {
+    const pieces = currentPieces(outfit.pieces);
+    return pieces ? [{ ...outfit, pieces }] : [];
+  });
+
 export function readDevice(): Feedback {
   try {
-    return { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    const stored: Feedback = { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    return { ...stored, saved: current(stored.saved) };
   } catch {
     return EMPTY;
   }
@@ -68,7 +76,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         const { database, owner, verdicts, wears, saved } = await response.json();
         if (!active) return;
         setOwner(Boolean(owner));
-        put(database ? { verdicts, wears, saved } : readDevice());
+        put(database ? { verdicts, wears, saved: current(saved) } : readDevice());
         setStatus(database ? "database" : "device");
       })
       .catch(() => active && setStatus("error"));

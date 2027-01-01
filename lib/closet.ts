@@ -19,12 +19,16 @@ export type Item = {
   details?: string;
   lengthCm: number;
   lengthBasis: string;
+  /** Relaxed waistband or pit-to-pit width, estimated with the garment flat. */
+  flatWidthCm?: number;
   warm?: boolean;
   /** Full sleeves on an outer top, such as a hoodie or button-up. */
   longSleeve?: boolean;
   /** Long enough in the sleeve to show under a T-shirt. */
   wearUnder?: boolean;
   image: string;
+  /** The day this piece joined the closet. The latest day is shown as New. */
+  added?: string;
   /** Width divided by height of the trimmed cutout. */
   ratio: number;
   hex: string;
@@ -52,6 +56,7 @@ export type Outfit = Pieces & {
   style: StyleId;
   occasions: Occasion[];
   weather: Weather[];
+  added?: string;
   why: string;
   tip: string;
 };
@@ -114,7 +119,39 @@ export const TYPES: Record<ItemType, string> = {
   shoes: "Shoes",
   accessory: "Extras",
 };
-export const TYPE_IDS = Object.keys(TYPES) as ItemType[];
+
+/** Shorts are stored as pants, because they fill the same slot, but get their own shelf. */
+export type Shelf = ItemType | "shorts";
+export const SHELVES: Record<Shelf, string> = {
+  tshirt: TYPES.tshirt,
+  top: TYPES.top,
+  layer: TYPES.layer,
+  pants: TYPES.pants,
+  shorts: "Shorts",
+  shoes: TYPES.shoes,
+  accessory: TYPES.accessory,
+};
+export const SHELF_IDS = Object.keys(SHELVES) as Shelf[];
+export const isShorts = (id: string) => {
+  const item = getItem(id);
+  return item ? item.type === "pants" && item.lengthCm < 70 : getGap(id)?.kind === "shorts";
+};
+export const shelfOf = (item: Item): Shelf => (isShorts(item.id) ? "shorts" : item.type);
+
+/** The day of the latest batch of clothes. */
+const latest = items.reduce((day, item) => ((item.added ?? "") > day ? item.added! : day), "");
+export const isNew = (thing: { added?: string }) => Boolean(latest) && thing.added === latest;
+
+export const ownsAll = (pieces: Pieces) => pieceIds(pieces).every((id) => getItem(id));
+
+/** Drops pieces that no longer exist, such as a Gap that has since been filled. */
+export function currentPieces(pieces: Pieces): Pieces | null {
+  const exists = (id?: string) => Boolean(getItem(id) ?? getGap(id));
+  if (!exists(pieces.top) || !exists(pieces.bottom)) return null;
+  const kept = { ...pieces };
+  for (const slot of SLOTS) if (!exists(kept[slot])) delete kept[slot as "shoes"];
+  return kept;
+}
 
 /** Deals Styles out like cards so neighbours in the feed look different. */
 function interleave(list: Outfit[]) {

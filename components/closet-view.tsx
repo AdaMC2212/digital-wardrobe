@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { byColour, getItem, imageUrl, items, outfits, pieceIds, TYPE_IDS, TYPES, type ItemType } from "@/lib/closet";
+import { byColour, getItem, imageUrl, isNew, items, outfits, pieceIds, SHELF_IDS, shelfOf, SHELVES, type Shelf } from "@/lib/closet";
 import { useFeedback } from "./feedback";
 import { Select } from "./feed";
 import { Rail } from "./rail";
@@ -10,11 +10,15 @@ import { Stage } from "./stage";
 import { useSize } from "./use-size";
 
 type Sort = "colour" | "newest" | "worn";
-const owned = TYPE_IDS.filter((type) => items.some((item) => item.type === type));
+type Tab = Shelf | "new" | "";
+const on = (tab: Tab) => items.filter((item) => !tab || (tab === "new" ? isNew(item) : shelfOf(item) === tab));
+const tabs = ([["", "All"], ["new", "New"], ...SHELF_IDS.map((id) => [id, SHELVES[id]])] as [Tab, string][])
+  .map(([id, name]) => ({ id, name, count: on(id).length }))
+  .filter((tab) => tab.count);
 
-export function ClosetView({ start }: { start?: string }) {
+export function ClosetView({ start, fresh = false }: { start?: string; fresh?: boolean }) {
   const { feedback } = useFeedback();
-  const [type, setType] = useState<ItemType | "">("");
+  const [type, setType] = useState<Tab>(fresh ? "new" : "");
   const [sort, setSort] = useState<Sort>("colour");
   const [grid, setGrid] = useState(false);
   const [chosen, setChosen] = useState(getItem(start)?.id ?? "T08");
@@ -28,7 +32,7 @@ export function ClosetView({ start }: { start?: string }) {
   }, [feedback]);
 
   const list = useMemo(() => {
-    const shown = items.filter((item) => !type || item.type === type);
+    const shown = on(type);
     if (sort === "newest") return shown.reverse();
     const sorted = shown.sort(byColour);
     return sort === "worn" ? sorted.sort((a, b) => (wears[a.id] ?? 0) - (wears[b.id] ?? 0)) : sorted;
@@ -37,19 +41,25 @@ export function ClosetView({ start }: { start?: string }) {
   const ids = list.map((item) => item.id);
   const current = ids.includes(chosen) ? chosen : ids[Math.floor(ids.length / 2)];
   const item = getItem(current)!;
+  const buildSlot = item.type === "pants" ? "bottom" : item.type === "shoes" ? "shoes" : "top";
   const usedIn = outfits.filter((outfit) => pieceIds(outfit).includes(current));
   const tallest = Math.max(...list.map((each) => each.lengthCm));
-  const unit = size.height ? Math.min((size.height - 58) / Math.max(tallest * 1.06, 78), (size.width * 0.74) / 84) : 0;
+  const shoesOnly = type === "shoes";
+  const unit = shoesOnly
+    ? Math.min((size.height * 0.64) / tallest, (size.width * 0.54) / Math.max(...list.map((each) => each.lengthCm * each.ratio)))
+    : type === "shorts"
+      ? Math.min((size.height - 58) / (tallest * 1.06), (size.width * 0.74) / 64)
+      : Math.min((size.height - 58) / Math.max(tallest * 1.06, 78), (size.width * 0.74) / 84);
+  const offset = shoesOnly ? (size.height - tallest * unit) / 2 : 14;
 
   return (
     <div className="closet-page">
       <h1 className="sr">Closet</h1>
       <div className="closet-tools">
         <div className="type-tabs" role="group" aria-label="Type">
-          <button aria-pressed={!type} onClick={() => setType("")}>All <small>{items.length}</small></button>
-          {owned.map((id) => (
+          {tabs.map(({ id, name, count }) => (
             <button key={id} aria-pressed={type === id} onClick={() => setType(id)}>
-              {TYPES[id]} <small>{items.filter((each) => each.type === id).length}</small>
+              {name} <small>{count}</small>
             </button>
           ))}
         </div>
@@ -72,31 +82,38 @@ export function ClosetView({ start }: { start?: string }) {
           ))}
         </ul>
       ) : (
-        <div className="closet-body">
+        <div className="closet-body" data-shelf={shoesOnly || undefined}>
           <div className="room" ref={room}>
-            <div className="bar" />
-            {unit > 0 && <Rail ids={ids} value={current} onChange={setChosen} label="Your clothes" unit={unit} hooks offset={14} className="hanging" />}
+            <div className="bar" style={shoesOnly ? { top: offset + tallest * unit - 1 } : undefined} />
+            {unit > 0 && <Rail ids={ids} value={current} onChange={setChosen} label="Your clothes" unit={unit} hooks={!shoesOnly} offset={offset} floor={tallest} className="hanging" />}
           </div>
           <article className="tag" aria-live="polite">
             <h2>{item.name}</h2>
-            <p className="tag-id">{item.id}</p>
+            <p className="tag-id">{isNew(item) && <b>New</b>} {item.id}</p>
             <dl>
               <div><dt>Colour</dt><dd>{item.colour}</dd></div>
               <div><dt>Cut</dt><dd>{item.cut}</dd></div>
               {item.size && <div><dt>Size</dt><dd>{item.size}</dd></div>}
+              {item.flatWidthCm && (
+                <div>
+                  <dt>Flat {item.type === "pants" ? "waist" : "chest"} × length (est.)</dt>
+                  <dd>{item.flatWidthCm} × {item.lengthCm} cm</dd>
+                </div>
+              )}
               {item.fabric && <div><dt>Fabric</dt><dd>{item.fabric}</dd></div>}
               <div><dt>Worn</dt><dd>{wears[current] ? `${wears[current]}×` : "Not yet"}</dd></div>
+              <div><dt>Outfits</dt><dd>{usedIn.length || "None yet"}</dd></div>
             </dl>
             {item.details && <p>{item.details}</p>}
             <div className="tag-foot">
               <div className="tag-looks">
               {usedIn.map((outfit) => (
-                <Link key={outfit.id} href={`/?outfit=${outfit.id}`} className={`s-${outfit.style}`} aria-label={outfit.title} title={outfit.title}>
+                <Link key={outfit.id} href={`/outfits?outfit=${outfit.id}`} className={`s-${outfit.style}`} aria-label={outfit.title} title={outfit.title}>
                   <Stage pieces={outfit} size="sm" />
                 </Link>
               ))}
               </div>
-              {item.type !== "layer" && <Link className="button" href={`/build?${item.type === "pants" ? "bottom" : "top"}=${current}`}>Build with this</Link>}
+              {item.type !== "layer" && <Link className="button" href={`/build?${buildSlot}=${current}`}>Build with this</Link>}
             </div>
           </article>
         </div>

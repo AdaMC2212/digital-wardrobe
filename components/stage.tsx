@@ -1,4 +1,4 @@
-import { getGap, getItem, imageUrl, lowerFirst, pieceIds, type Pieces } from "@/lib/closet";
+import { getGap, getItem, imageUrl, isShorts, lowerFirst, pieceIds, type Pieces } from "@/lib/closet";
 import { layout, STAGE, type Placed } from "@/lib/layout";
 import { Drawing } from "./drawing";
 
@@ -25,12 +25,15 @@ export function Sleeves({ pair, size = "lg", eager }: { pair: Placed["sleeves"];
 export function Stage({ pieces, size = "lg", eager = false }: { pieces: Pieces; size?: "sm" | "lg"; eager?: boolean }) {
   const placed = layout(pieces);
   // Leave room for a raised hood or a wide jacket lying at an angle beside the top.
-  const height = Math.max(STAGE.height, ...placed.map((piece) => piece.top + piece.height));
+  // Shorts end sooner, so those outfits are shown closer up.
+  const end = Math.max(...placed.map((piece) => piece.top + piece.height));
+  const height = Math.max(isShorts(pieces.bottom) ? 138 : STAGE.height, end);
   const jacket = placed.find((piece) => piece.slot === "beside");
   const right = jacket ? jacket.left + jacket.width + jacket.height * Math.sin(Math.abs(jacket.rotate) * Math.PI / 180) / 2 : 0;
   const scale = Math.max(height / STAGE.height, right / STAGE.width);
   const width = STAGE.width * scale;
   const inset = (width - Math.max(STAGE.width, right)) / 2;
+  const drop = (STAGE.height * scale - end) / 2;
   const percent = (value: number, of: number) => `${((value / of) * 100).toFixed(2)}%`;
   return (
     <div className="stage" role="img" aria-label={`Outfit with ${describe(pieces)}`}>
@@ -42,7 +45,7 @@ export function Stage({ pieces, size = "lg", eager = false }: { pieces: Pieces; 
             className="piece"
             style={{
               left: percent(piece.left + inset, width),
-              top: percent(piece.top, STAGE.height * scale),
+              top: percent(piece.top + drop, STAGE.height * scale),
               width: percent(piece.width, width),
               height: percent(piece.height, STAGE.height * scale),
               zIndex: piece.z,

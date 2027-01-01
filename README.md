@@ -2,7 +2,7 @@
 
 My closet on my phone: what I own, what to wear, and what to look for next.
 
-- **Outfits:** full-screen posters sorted by Style, plan and weather. Like, pass or log a wear.
+- **Outfits:** full-screen posters sorted by Style, plan and weather, including what is new and what you can wear with only the clothes you own. Like, pass or log a wear.
 - **Closet:** every piece on a rail that turns to face you as you swipe.
 - **Build:** swipe tops and pants separately, keep one and shuffle the other, then save it.
 - **Gaps:** what's missing, ranked by how many outfits it would complete or create.

@@ -99,3 +99,26 @@
     grid-template-columns: 1fr;
   }
 }
+.new-in {
+  margin: 8px 0 32px;
+}
+.new-in ul {
+  display: flex;
+  gap: 6px;
+  margin: 12px calc(var(--side) * -1);
+  padding: 0 var(--side);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.new-in .thumb {
+  width: 64px;
+  height: 64px;
+  background: #e4e5e0;
+}
+@media (min-width: 900px) {
+  .new-in ul {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding: 0;
+  }
+}

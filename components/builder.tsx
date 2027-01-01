@@ -1,20 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type CSSProperties } from "react";
-import { byColour, gaps, getGap, getItem, imageUrl, items, lowerFirst, STYLE_IDS, STYLES, type Pieces, type StyleId } from "@/lib/closet";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { byColour, gaps, getGap, getItem, imageUrl, isShorts, items, lowerFirst, STYLE_IDS, STYLES, type Pieces, type StyleId } from "@/lib/closet";
 import { layout, measure, STAGE } from "@/lib/layout";
 import { Drawing } from "./drawing";
 import { useFeedback } from "./feedback";
 import { Select } from "./feed";
 import { Rail } from "./rail";
+import { Thumb } from "./stage";
 import { useSize } from "./use-size";
 
 const tops = items.filter((item) => item.type === "tshirt" || item.type === "top").sort(byColour).map((item) => item.id);
 const bottoms = items.filter((item) => item.type === "pants").sort(byColour).map((item) => item.id);
+const shorts = bottoms.filter(isShorts);
+const pants = bottoms.filter((id) => !isShorts(id));
 // Keep a single scale while swiping, including the tallest hood and the longest pants.
 const tallest = (ids: string[]) => Math.max(...ids.map((id) => measure(id).height));
-const railHeight = Math.max(STAGE.height, tallest(tops) + tallest(bottoms) - 10);
+const pantsHeight = Math.max(STAGE.height, tallest(tops) + tallest(pants) - 10);
+// Shoes stand below shorts, so they need room under the hem.
+const shortsHeight = tallest(tops) + tallest(shorts) - 10 + 32;
 const under = items.filter((item) => item.wearUnder);
 const layers = items.filter((item) => item.type === "layer");
 const shoes = [...items.filter((item) => item.type === "shoes"), ...gaps.filter((gap) => gap.type === "shoes")];
@@ -38,6 +43,9 @@ export function Builder({ start }: { start: Record<string, string | undefined> }
   const [style, setStyle] = useState<StyleId | "">("");
   const [name, setName] = useState("");
   const [room, size] = useSize<HTMLDivElement>();
+  const short = isShorts(bottom);
+  const legs = short ? shorts : pants;
+  const other = useRef(short ? "P07" : "P09");
 
   const canLayer = Boolean(getItem(top)?.cuffs);
   const visibleBase = canLayer ? base : "";
@@ -45,9 +53,9 @@ export function Builder({ start }: { start: Record<string, string | undefined> }
     () => ({ top, bottom, tucked, ...(visibleBase && { under: visibleBase }), ...(layer && { beside: layer }), ...(shoe && { shoes: shoe }) }),
     [top, bottom, tucked, visibleBase, layer, shoe],
   );
-  const span = layer ? 162 : shoe ? 142 : base ? 134 : 118;
-  const align = layer ? (visibleBase ? "43%" : "36%") : shoe ? "46%" : "50%";
-  const unit = size.height ? Math.min(size.height / (railHeight + 6), size.width / span) : 0;
+  const span = layer ? 162 : shoe && !short ? 142 : base ? 134 : 118;
+  const align = layer ? (visibleBase ? "43%" : "36%") : shoe && !short ? "46%" : "50%";
+  const unit = size.height ? Math.min(size.height / ((short ? shortsHeight : pantsHeight) + 6), size.width / span) : 0;
   const waist = measure(top).height - (tucked ? 17 : 10);
   const placed = layout(pieces);
   const centre = placed.find((piece) => piece.slot === "bottom")!;
@@ -56,7 +64,11 @@ export function Builder({ start }: { start: Record<string, string | undefined> }
 
   const shuffle = () => {
     if (locked !== "top") setTop(pickOther(tops, top));
-    if (locked !== "bottom") setBottom(pickOther(bottoms, bottom));
+    if (locked !== "bottom") setBottom(pickOther(legs, bottom));
+  };
+  const swapLegs = () => {
+    setBottom(other.current);
+    other.current = bottom;
   };
   const save = async () => {
     const id = `my-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -67,7 +79,7 @@ export function Builder({ start }: { start: Record<string, string | undefined> }
   };
   const lock = (which: "top" | "bottom") => (
     <button className={`lock ${which}`} aria-pressed={locked === which} onClick={() => setLocked(locked === which ? null : which)}>
-      {locked === which ? "Kept" : "Keep"}<span className="sr"> this {which === "top" ? "top" : "pair of pants"} when shuffling</span>
+      {locked === which ? "Kept" : "Keep"}<span className="sr"> this {which === "top" ? "top" : short ? "pair of shorts" : "pair of pants"} when shuffling</span>
     </button>
   );
 
@@ -98,7 +110,7 @@ export function Builder({ start }: { start: Record<string, string | undefined> }
               );
             })}
             <Rail ids={tops} value={top} onChange={setTop} label="Tops" unit={unit} z={tucked ? 3 : 4} under={base} tucked={tucked} className="tops" />
-            <Rail ids={bottoms} value={bottom} onChange={setBottom} label="Pants" unit={unit} z={tucked ? 4 : 3} offset={waist * unit} className="bottoms" />
+            <Rail ids={legs} value={bottom} onChange={setBottom} label={short ? "Shorts" : "Pants"} unit={unit} z={tucked ? 4 : 3} offset={waist * unit} className="bottoms" />
           </>
         )}
         {lock("top")}
@@ -109,10 +121,20 @@ export function Builder({ start }: { start: Record<string, string | undefined> }
         <p className="now" aria-live="polite">{suggested}</p>
         {getItem(bottom)!.warm && <p className="note">These pants are fleece-lined. Save them for cold rooms and flights.</p>}
         <div className="filters">
+          <div className="segment" role="group" aria-label="Length">
+            <button aria-pressed={!short} onClick={() => short && swapLegs()}>Pants</button>
+            <button aria-pressed={short} onClick={() => !short && swapLegs()}>Shorts</button>
+          </div>
           <button aria-pressed={tucked} onClick={() => setTucked(!tucked)}>{tucked ? "Tucked in" : "Tuck in"}</button>
+          <div className="shoe-picks" role="group" aria-label="Shoes">
+            {shoes.map(({ id, name }) => (
+              <button key={id} aria-pressed={shoe === id} aria-label={getGap(id) ? `${name} (not owned)` : name} title={name} onClick={() => setShoe(shoe === id ? "" : id)}>
+                <Thumb id={id} />
+              </button>
+            ))}
+          </div>
           {canLayer && under.length > 0 && <Select label="Underneath" value={base} onChange={setBase} options={{ "": "Nothing under", ...names(under) }} />}
           <Select label="Layer" value={layer} onChange={setLayer} options={{ "": "No layer", ...names(layers) }} />
-          <Select label="Shoes" value={shoe} onChange={setShoe} options={{ "": "No shoes", ...names(shoes) }} />
         </div>
         <form onSubmit={(event) => { event.preventDefault(); save(); }}>
           <label className="name"><span className="sr">Outfit name</span><input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name (optional)" maxLength={60} /></label>
@@ -120,7 +142,7 @@ export function Builder({ start }: { start: Record<string, string | undefined> }
           <button type="button" className="button" onClick={shuffle}>Shuffle</button>
           <button className="button solid" disabled={status === "loading"}>Save</button>
         </form>
-        <Link className="quiet" href="/?show=saved">See builds</Link>
+        <Link className="quiet" href="/outfits?show=saved">See builds</Link>
       </div>
     </div>
   );

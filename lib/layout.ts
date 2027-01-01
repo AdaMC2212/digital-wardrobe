@@ -1,4 +1,4 @@
-import { getGap, getItem, type GapKind, type Pieces } from "./closet";
+import { getGap, getItem, isShorts, type GapKind, type Pieces } from "./closet";
 
 /** Everything is placed in centimetres, so clothes keep their real proportions. */
 export const STAGE = { width: 140, height: 170 };
@@ -88,7 +88,8 @@ export function layout(pieces: Pieces): Placed[] {
   };
 
   // With a jacket beside them the widest layered tops still need 64 cm on the left.
-  const centre = pieces.beside && !sleeves ? 52 : STAGE.width / 2 - (pieces.shoes || pieces.beside ? 6 : 0);
+  const shorts = isShorts(pieces.bottom);
+  const centre = pieces.beside && !sleeves ? 52 : STAGE.width / 2 - ((pieces.shoes && !shorts) || pieces.beside ? 6 : 0);
   const top = measure(pieces.top);
   const bottom = measure(pieces.bottom);
   const waist = top.height - (pieces.tucked ? 17 : 10);
@@ -102,6 +103,11 @@ export function layout(pieces: Pieces): Placed[] {
   if (pieces.accessory) add(pieces.accessory, "accessory", centre - bottom.width / 2 - 13, waist + 30, 2, -8);
   if (pieces.shoes) {
     const { width, height } = measure(pieces.shoes);
+    // Bare legs leave room for shoes to stand below the hem instead of beside it.
+    if (shorts) {
+      add(pieces.shoes, "shoes", centre, hem + 7, 2);
+      return placed;
+    }
     const x = Math.min(centre + bottom.width / 2 + width / 2 - 3, STAGE.width - width / 2 - 1);
     add(pieces.shoes, "shoes", x, hem - height + 3, 6, -4);
   }
